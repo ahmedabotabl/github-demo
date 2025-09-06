@@ -85,7 +85,7 @@ def find_zc(k_prime, kb):
                 return zc
     return -1 # Should not happen
 
-def calculate_tbs(n_prb, mcs_index, mcs_table_num, num_layers, overhead=0):
+def calculate_tbs(n_prb, mcs_index, mcs_table_num, num_layers, num_symbols=14, overhead=0):
     """
     Calculates the Transport Block Size (TBS) for PDSCH and provides detailed
     information about the calculation, including modulation order, code rate,
@@ -98,7 +98,7 @@ def calculate_tbs(n_prb, mcs_index, mcs_table_num, num_layers, overhead=0):
         return {"error": str(e)}
 
     # Step 2: Calculate N_RE
-    N_RE_per_prb = 12 * 14 - overhead
+    N_RE_per_prb = 12 * num_symbols - overhead
     N_RE_prime = min(156, N_RE_per_prb)
     N_RE = N_RE_prime * n_prb
 

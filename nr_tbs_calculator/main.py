@@ -37,10 +37,15 @@ class App(tk.Tk):
         self.num_layers_var = tk.StringVar(value="2")
         ttk.Entry(input_frame, textvariable=self.num_layers_var).grid(row=3, column=1, padx=5, pady=5)
 
+        # Number of Symbols
+        ttk.Label(input_frame, text="Number of Symbols:").grid(row=4, column=0, padx=5, pady=5, sticky="w")
+        self.num_symbols_var = tk.StringVar(value="14")
+        ttk.Entry(input_frame, textvariable=self.num_symbols_var).grid(row=4, column=1, padx=5, pady=5)
+
         # Overhead
-        ttk.Label(input_frame, text="Overhead per PRB:").grid(row=4, column=0, padx=5, pady=5, sticky="w")
+        ttk.Label(input_frame, text="Overhead per PRB:").grid(row=5, column=0, padx=5, pady=5, sticky="w")
         self.overhead_var = tk.StringVar(value="0")
-        ttk.Entry(input_frame, textvariable=self.overhead_var).grid(row=4, column=1, padx=5, pady=5)
+        ttk.Entry(input_frame, textvariable=self.overhead_var).grid(row=5, column=1, padx=5, pady=5)
 
         # Calculate Button
         ttk.Button(self, text="Calculate", command=self.on_calculate).pack(padx=10, pady=10)
@@ -85,10 +90,11 @@ class App(tk.Tk):
             mcs_index = int(self.mcs_index_var.get())
             mcs_table_num = self.mcs_table_var.get()
             num_layers = int(self.num_layers_var.get())
+            num_symbols = int(self.num_symbols_var.get())
             overhead = int(self.overhead_var.get())
 
             results = calculate_tbs(
-                n_prb, mcs_index, mcs_table_num, num_layers, overhead
+                n_prb, mcs_index, mcs_table_num, num_layers, num_symbols, overhead
             )
 
             if "error" in results:
