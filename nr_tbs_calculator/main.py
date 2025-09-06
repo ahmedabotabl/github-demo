@@ -1,0 +1,94 @@
+# This file will contain the GUI code.
+import tkinter as tk
+from tkinter import ttk
+from tkinter import messagebox
+from nr_utils import calculate_tbs
+
+# Placeholder for the main application class
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("NR TBS Calculator")
+        self.geometry("400x400") # Increased height to fit all elements
+        self.create_widgets()
+
+    def create_widgets(self):
+        # Frame for inputs
+        input_frame = ttk.LabelFrame(self, text="Inputs")
+        input_frame.pack(padx=10, pady=10, fill="x", expand=True)
+
+        # Number of PRBs
+        ttk.Label(input_frame, text="Number of PRBs:").grid(row=0, column=0, padx=5, pady=5, sticky="w")
+        self.n_prb_var = tk.StringVar(value="106")
+        ttk.Entry(input_frame, textvariable=self.n_prb_var).grid(row=0, column=1, padx=5, pady=5)
+
+        # MCS Index
+        ttk.Label(input_frame, text="MCS Index:").grid(row=1, column=0, padx=5, pady=5, sticky="w")
+        self.mcs_index_var = tk.StringVar(value="14")
+        ttk.Entry(input_frame, textvariable=self.mcs_index_var).grid(row=1, column=1, padx=5, pady=5)
+
+        # MCS Table
+        ttk.Label(input_frame, text="MCS Table:").grid(row=2, column=0, padx=5, pady=5, sticky="w")
+        self.mcs_table_var = tk.IntVar(value=1)
+        ttk.Combobox(input_frame, textvariable=self.mcs_table_var, values=[1, 2, 3]).grid(row=2, column=1, padx=5, pady=5)
+
+        # Number of Layers
+        ttk.Label(input_frame, text="Number of Layers:").grid(row=3, column=0, padx=5, pady=5, sticky="w")
+        self.num_layers_var = tk.StringVar(value="2")
+        ttk.Entry(input_frame, textvariable=self.num_layers_var).grid(row=3, column=1, padx=5, pady=5)
+
+        # Overhead
+        ttk.Label(input_frame, text="Overhead per PRB:").grid(row=4, column=0, padx=5, pady=5, sticky="w")
+        self.overhead_var = tk.StringVar(value="0")
+        ttk.Entry(input_frame, textvariable=self.overhead_var).grid(row=4, column=1, padx=5, pady=5)
+
+        # Calculate Button
+        ttk.Button(self, text="Calculate", command=self.on_calculate).pack(padx=10, pady=10)
+
+        # Frame for outputs
+        output_frame = ttk.LabelFrame(self, text="Outputs")
+        output_frame.pack(padx=10, pady=10, fill="x", expand=True)
+
+        # TBS
+        ttk.Label(output_frame, text="TBS:").grid(row=0, column=0, padx=5, pady=5, sticky="w")
+        self.tbs_var = tk.StringVar()
+        ttk.Label(output_frame, textvariable=self.tbs_var).grid(row=0, column=1, padx=5, pady=5, sticky="w")
+
+        # Num CBs
+        ttk.Label(output_frame, text="Number of CBs:").grid(row=1, column=0, padx=5, pady=5, sticky="w")
+        self.num_cb_var = tk.StringVar()
+        ttk.Label(output_frame, textvariable=self.num_cb_var).grid(row=1, column=1, padx=5, pady=5, sticky="w")
+
+        # CB Sizes
+        ttk.Label(output_frame, text="CB Sizes:").grid(row=2, column=0, padx=5, pady=5, sticky="w")
+        self.cb_sizes_var = tk.StringVar()
+        ttk.Label(output_frame, textvariable=self.cb_sizes_var).grid(row=2, column=1, padx=5, pady=5, sticky="w")
+
+    def on_calculate(self):
+        try:
+            n_prb = int(self.n_prb_var.get())
+            mcs_index = int(self.mcs_index_var.get())
+            mcs_table_num = self.mcs_table_var.get()
+            num_layers = int(self.num_layers_var.get())
+            overhead = int(self.overhead_var.get())
+
+            tbs, num_cb, cb_sizes = calculate_tbs(
+                n_prb, mcs_index, mcs_table_num, num_layers, overhead
+            )
+
+            if isinstance(tbs, str): # Error message returned
+                messagebox.showerror("Error", tbs)
+                return
+
+            self.tbs_var.set(str(tbs))
+            self.num_cb_var.set(str(num_cb))
+            self.cb_sizes_var.set(str(cb_sizes))
+
+        except ValueError:
+            messagebox.showerror("Error", "Invalid input. Please enter integers for all fields.")
+        except Exception as e:
+            messagebox.showerror("Error", f"An unexpected error occurred: {e}")
+
+if __name__ == "__main__":
+    app = App()
+    app.mainloop()
