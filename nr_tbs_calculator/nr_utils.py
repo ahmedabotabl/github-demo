@@ -43,6 +43,18 @@ TBS_TABLE = [
     3624, 3752, 3824
 ]
 
+# 3GPP TS 38.212 Table 5.3.2-1: Sets of LDPC lifting sizes
+LIFTING_SIZES = [
+    [2, 4, 8, 16, 32, 64, 128, 256],
+    [3, 6, 12, 24, 48, 96, 192, 384],
+    [5, 10, 20, 40, 80, 160, 320],
+    [7, 14, 28, 56, 112, 224],
+    [9, 18, 36, 72, 144, 288],
+    [11, 22, 44, 88, 176, 352],
+    [13, 26, 52, 104, 208],
+    [15, 30, 60, 120, 240]
+]
+
 def get_mcs_params(mcs_index, mcs_table_num):
     """
     Get Modulation Order (Qm) and Code Rate (R) from MCS table.
@@ -63,11 +75,21 @@ def get_mcs_params(mcs_index, mcs_table_num):
     R = R_x_1024 / 1024.0
     return Qm, R
 
+def find_zc(k_prime, kb):
+    """
+    Find the smallest lifting size Zc.
+    """
+    for i in range(len(LIFTING_SIZES)):
+        for zc in LIFTING_SIZES[i]:
+            if zc * kb >= k_prime:
+                return zc
+    return -1 # Should not happen
+
 def calculate_tbs(n_prb, mcs_index, mcs_table_num, num_layers, overhead=0):
     """
     Calculates the Transport Block Size (TBS) for PDSCH and provides detailed
     information about the calculation, including modulation order, code rate,
-    LDPC base graph, and code block segmentation.
+    LDPC base graph, and code block segmentation based on 3GPP TS 38.212 Sec 5.2.2.
     """
     # Step 1: Get Qm and R
     try:
@@ -75,7 +97,7 @@ def calculate_tbs(n_prb, mcs_index, mcs_table_num, num_layers, overhead=0):
     except ValueError as e:
         return {"error": str(e)}
 
-    # Step 2: Calculate N_RE (Number of Resource Elements)
+    # Step 2: Calculate N_RE
     N_RE_per_prb = 12 * 14 - overhead
     N_RE_prime = min(156, N_RE_per_prb)
     N_RE = N_RE_prime * n_prb
@@ -86,10 +108,7 @@ def calculate_tbs(n_prb, mcs_index, mcs_table_num, num_layers, overhead=0):
     # Step 4: Determine TBS
     if N_info <= 3824:
         valid_tbs = [t for t in TBS_TABLE if t <= N_info]
-        if not valid_tbs:
-            tbs = 0
-        else:
-            tbs = max(valid_tbs)
+        tbs = max(valid_tbs) if valid_tbs else 0
     else:
         n = max(0, math.floor(math.log2(N_info - 24)) - 5)
         N_info_prime = 2**n * round((N_info - 24) / (2**n))
@@ -102,56 +121,48 @@ def calculate_tbs(n_prb, mcs_index, mcs_table_num, num_layers, overhead=0):
         else:
             tbs = 8 * math.ceil((N_info_prime + 24) / 8) - 24
 
-    # Step 5: Transport Block Segmentation
+    # Step 5: Transport Block Segmentation (38.212 Sec 5.2.2)
     B = tbs
 
     # Determine Base Graph
     if R <= 0.25 or (B <= 292 and R <= 0.67):
         base_graph = 'BG2'
         K_cb = 3840
+        Kb = 10
     else:
         base_graph = 'BG1'
         K_cb = 8448
+        Kb = 22
 
-    if B <= 292:
-        L = 16
-        C = 1
-    elif B > 3824:
-        L = 24
-    else:
-        L = 16
+    if B <= 292: L = 16
+    elif B > 3824: L = 24
+    else: L = 16
 
     if B <= K_cb:
         C = 1
-        num_cb = 1
-        cb_sizes = {B + L: 1}
+        B_prime = B + L
+        K_prime = B_prime
+        Zc = find_zc(K_prime, Kb)
+        K = Zc * Kb if base_graph == 'BG1' else Zc * 10 # 10 is Kb for BG2
+        cb_sizes = {K: 1}
     else:
         C = math.ceil(B / (K_cb - L))
         B_prime = B + C * L
-        num_cb = C
 
-        K_prime = B_prime / C
-        K_plus = math.ceil(K_prime)
-        K_minus = math.floor(K_prime)
+        K_prime_avg = B_prime / C
 
-        C_plus = B_prime % C
-        if C_plus == 0:
-             C_plus = C
-             C_minus = 0
-             K_minus = K_plus
-        else:
-             C_minus = C - C_plus
+        # All CBs have size K', which needs to be lifted
+        Zc = find_zc(K_prime_avg, Kb)
+        K = Zc * Kb if base_graph == 'BG1' else Zc * 10
 
-        if C_minus == 0:
-            cb_sizes = {K_plus: C_plus}
-        else:
-            cb_sizes = {K_plus: C_plus, K_minus: C_minus}
+        # All CBs are of the same size after lifting
+        cb_sizes = {K: C}
 
     return {
         "tbs": tbs,
         "Qm": Qm,
         "R": R,
         "base_graph": base_graph,
-        "num_cb": num_cb,
+        "num_cb": C,
         "cb_sizes": cb_sizes
     }
