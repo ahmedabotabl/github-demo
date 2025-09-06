@@ -65,18 +65,17 @@ def get_mcs_params(mcs_index, mcs_table_num):
 
 def calculate_tbs(n_prb, mcs_index, mcs_table_num, num_layers, overhead=0):
     """
-    Calculates the Transport Block Size (TBS) for PDSCH.
+    Calculates the Transport Block Size (TBS) for PDSCH and provides detailed
+    information about the calculation, including modulation order, code rate,
+    LDPC base graph, and code block segmentation.
     """
     # Step 1: Get Qm and R
     try:
         Qm, R = get_mcs_params(mcs_index, mcs_table_num)
     except ValueError as e:
-        return str(e), None, None
+        return {"error": str(e)}
 
     # Step 2: Calculate N_RE (Number of Resource Elements)
-    # 12 subcarriers/PRB, 14 symbols/slot (normal CP)
-    # This is a simplification. DMRS overhead is not explicitly calculated.
-    # User provides an overall overhead value.
     N_RE_per_prb = 12 * 14 - overhead
     N_RE_prime = min(156, N_RE_per_prb)
     N_RE = N_RE_prime * n_prb
@@ -86,17 +85,11 @@ def calculate_tbs(n_prb, mcs_index, mcs_table_num, num_layers, overhead=0):
 
     # Step 4: Determine TBS
     if N_info <= 3824:
-        # Find the closest value in the TBS table
-        if N_info == 0:
-            return 0, 0, 0
-
-        # Find the largest value in the table that is less than or equal to N_info
         valid_tbs = [t for t in TBS_TABLE if t <= N_info]
         if not valid_tbs:
-            # According to the spec, N_info should always be within the range
-            # of the table if it's <= 3824. But as a fallback:
-            return 0, 0, 0
-        tbs = max(valid_tbs)
+            tbs = 0
+        else:
+            tbs = max(valid_tbs)
     else:
         n = max(0, math.floor(math.log2(N_info - 24)) - 5)
         N_info_prime = 2**n * round((N_info - 24) / (2**n))
@@ -110,24 +103,55 @@ def calculate_tbs(n_prb, mcs_index, mcs_table_num, num_layers, overhead=0):
             tbs = 8 * math.ceil((N_info_prime + 24) / 8) - 24
 
     # Step 5: Transport Block Segmentation
-    # B = TBS + CRC (24 bits if TBS > 3824, 16 bits otherwise)
-    if tbs > 3824:
-        B = tbs + 24
+    B = tbs
+
+    # Determine Base Graph
+    if R <= 0.25 or (B <= 292 and R <= 0.67):
+        base_graph = 'BG2'
+        K_cb = 3840
+    else:
+        base_graph = 'BG1'
+        K_cb = 8448
+
+    if B <= 292:
+        L = 16
+        C = 1
+    elif B > 3824:
         L = 24
     else:
-        B = tbs + 16
         L = 16
 
-    if B <= 3840: # Max code block size for BG2
+    if B <= K_cb:
+        C = 1
         num_cb = 1
-        cb_sizes = [B]
+        cb_sizes = {B + L: 1}
     else:
-        # For now, we only consider BG1 (LDPC Base Graph 1)
-        K_prime = 8448 # Max code block size for BG1
-        C = math.ceil(B / (K_prime - L))
+        C = math.ceil(B / (K_cb - L))
+        B_prime = B + C * L
         num_cb = C
 
-        # This is a simplified CB size calculation
-        cb_sizes = [math.ceil(B / C)] * C
+        K_prime = B_prime / C
+        K_plus = math.ceil(K_prime)
+        K_minus = math.floor(K_prime)
 
-    return tbs, num_cb, cb_sizes
+        C_plus = B_prime % C
+        if C_plus == 0:
+             C_plus = C
+             C_minus = 0
+             K_minus = K_plus
+        else:
+             C_minus = C - C_plus
+
+        if C_minus == 0:
+            cb_sizes = {K_plus: C_plus}
+        else:
+            cb_sizes = {K_plus: C_plus, K_minus: C_minus}
+
+    return {
+        "tbs": tbs,
+        "Qm": Qm,
+        "R": R,
+        "base_graph": base_graph,
+        "num_cb": num_cb,
+        "cb_sizes": cb_sizes
+    }

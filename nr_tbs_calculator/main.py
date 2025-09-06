@@ -54,15 +54,30 @@ class App(tk.Tk):
         self.tbs_var = tk.StringVar()
         ttk.Label(output_frame, textvariable=self.tbs_var).grid(row=0, column=1, padx=5, pady=5, sticky="w")
 
+        # Modulation Order
+        ttk.Label(output_frame, text="Modulation Order (Qm):").grid(row=1, column=0, padx=5, pady=5, sticky="w")
+        self.qm_var = tk.StringVar()
+        ttk.Label(output_frame, textvariable=self.qm_var).grid(row=1, column=1, padx=5, pady=5, sticky="w")
+
+        # Coding Rate
+        ttk.Label(output_frame, text="Coding Rate (R):").grid(row=2, column=0, padx=5, pady=5, sticky="w")
+        self.r_var = tk.StringVar()
+        ttk.Label(output_frame, textvariable=self.r_var).grid(row=2, column=1, padx=5, pady=5, sticky="w")
+
+        # Base Graph
+        ttk.Label(output_frame, text="Base Graph:").grid(row=3, column=0, padx=5, pady=5, sticky="w")
+        self.bg_var = tk.StringVar()
+        ttk.Label(output_frame, textvariable=self.bg_var).grid(row=3, column=1, padx=5, pady=5, sticky="w")
+
         # Num CBs
-        ttk.Label(output_frame, text="Number of CBs:").grid(row=1, column=0, padx=5, pady=5, sticky="w")
+        ttk.Label(output_frame, text="Number of CBs:").grid(row=4, column=0, padx=5, pady=5, sticky="w")
         self.num_cb_var = tk.StringVar()
-        ttk.Label(output_frame, textvariable=self.num_cb_var).grid(row=1, column=1, padx=5, pady=5, sticky="w")
+        ttk.Label(output_frame, textvariable=self.num_cb_var).grid(row=4, column=1, padx=5, pady=5, sticky="w")
 
         # CB Sizes
-        ttk.Label(output_frame, text="CB Sizes:").grid(row=2, column=0, padx=5, pady=5, sticky="w")
+        ttk.Label(output_frame, text="CB Sizes:").grid(row=5, column=0, padx=5, pady=5, sticky="w")
         self.cb_sizes_var = tk.StringVar()
-        ttk.Label(output_frame, textvariable=self.cb_sizes_var).grid(row=2, column=1, padx=5, pady=5, sticky="w")
+        ttk.Label(output_frame, textvariable=self.cb_sizes_var, wraplength=250).grid(row=5, column=1, padx=5, pady=5, sticky="w")
 
     def on_calculate(self):
         try:
@@ -72,17 +87,24 @@ class App(tk.Tk):
             num_layers = int(self.num_layers_var.get())
             overhead = int(self.overhead_var.get())
 
-            tbs, num_cb, cb_sizes = calculate_tbs(
+            results = calculate_tbs(
                 n_prb, mcs_index, mcs_table_num, num_layers, overhead
             )
 
-            if isinstance(tbs, str): # Error message returned
-                messagebox.showerror("Error", tbs)
+            if "error" in results:
+                messagebox.showerror("Error", results["error"])
                 return
 
-            self.tbs_var.set(str(tbs))
-            self.num_cb_var.set(str(num_cb))
-            self.cb_sizes_var.set(str(cb_sizes))
+            self.tbs_var.set(str(results["tbs"]))
+            self.qm_var.set(str(results["Qm"]))
+            self.r_var.set(f"{results['R']:.4f}")
+            self.bg_var.set(results["base_graph"])
+            self.num_cb_var.set(str(results["num_cb"]))
+
+            cb_sizes_str = ""
+            for size, count in results["cb_sizes"].items():
+                cb_sizes_str += f"{count} x {size} bits, "
+            self.cb_sizes_var.set(cb_sizes_str.strip(", "))
 
         except ValueError:
             messagebox.showerror("Error", "Invalid input. Please enter integers for all fields.")
